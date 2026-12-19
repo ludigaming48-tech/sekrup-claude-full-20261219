@@ -1,0 +1,42 @@
+name: render-full
+"on":
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: test atau full
+        required: true
+        default: test
+jobs:
+  test:
+    if: inputs.mode == 'test'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 20, cache: npm}
+      - run: npm ci --no-audit --no-fund
+      - run: npx remotion render src/Video.tsx Short out/test.mp4 --frames=0-29 --muted --gl=swangle --concurrency=4
+      - uses: actions/upload-artifact@v4
+        with: {name: test, path: out/test.mp4}
+  render:
+    if: inputs.mode == 'full'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        seg: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 20, cache: npm}
+      - run: npm ci --no-audit --no-fund
+      - name: render segmen
+        run: |
+          START=$(( ${{ matrix.seg }} * 180 ))
+          END=$(( START + 179 ))
+          echo "seg ${{ matrix.seg }} frames $START-$END"
+          npx remotion render src/Video.tsx Short out/seg${{ matrix.seg }}.mp4 --frames=$START-$END --muted --gl=swangle --concurrency=4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seg${{ matrix.seg }}
+          path: out/seg${{ matrix.seg }}.mp4
